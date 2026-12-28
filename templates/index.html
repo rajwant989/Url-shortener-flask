@@ -58,46 +58,69 @@
   </div>
 
   <script>
-    async function shorten() {
-      const url = document.getElementById("urlInput").value.trim();
-      const result = document.getElementById("result");
-      if (!url) { result.textContent = "Please enter a URL."; return; }
+    function getMyCodes() {
+  return JSON.parse(localStorage.getItem("my_short_codes") || "[]");
+}
 
-      const res = await fetch("/api/shorten", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url })
-      });
-      const data = await res.json();
+function saveMyCode(code) {
+  const codes = getMyCodes();
+  if (!codes.includes(code)) {
+    codes.unshift(code);
+    localStorage.setItem("my_short_codes", JSON.stringify(codes));
+  }
+}
 
-      if (data.error) {
-        result.textContent = data.error;
-        return;
-      }
+async function shorten() {
+  const url = document.getElementById("urlInput").value.trim();
+  const result = document.getElementById("result");
+  if (!url) {
+    result.textContent = "Please enter a URL.";
+    return;
+  }
 
-      result.innerHTML = `Short Link: <a href="${data.short_url}" target="_blank">${data.short_url}</a>
-        <button class="copy-btn" onclick="navigator.clipboard.writeText('${data.short_url}')">Copy</button>`;
-      document.getElementById("urlInput").value = "";
-      loadUrls();
-    }
+  const res = await fetch("/api/shorten", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url })
+  });
 
-    async function loadUrls() {
-      const res = await fetch("/api/urls");
-      const rows = await res.json();
-      const body = document.getElementById("tableBody");
-      body.innerHTML = rows.map(r => {
-        const shortUrl = `${window.location.origin}/${r.short_code}`;
-        return `
-          <tr>
-            <td><a href="${shortUrl}" target="_blank">/${r.short_code}</a></td>
-            <td>${r.long_url}</td>
-            <td>${r.clicks}</td>
-          </tr>
-        `;
-      }).join("");
-    }
+  const data = await res.json();
+  if (data.error) {
+    result.textContent = data.error;
+    return;
+  }
 
-    loadUrls();
+  saveMyCode(data.short_code);
+
+  result.innerHTML = `Short Link: <a href="${data.short_url}" target="_blank">${data.short_url}</a>
+    <button class="copy-btn" onclick="navigator.clipboard.writeText('${data.short_url}')">Copy</button>`;
+  document.getElementById("urlInput").value = "";
+  loadUrls();
+}
+
+async function loadUrls() {
+  const codes = getMyCodes();
+  const body = document.getElementById("tableBody");
+  if (codes.length === 0) {
+    body.innerHTML = "";
+    return;
+  }
+
+  const res = await fetch(`/api/urls?codes=${encodeURIComponent(codes.join(","))}`);
+  const rows = await res.json();
+  body.innerHTML = rows.map(r => {
+    const shortUrl = `${window.location.origin}/${r.short_code}`;
+    return `
+      <tr>
+        <td><a href="${shortUrl}" target="_blank">/${r.short_code}</a></td>
+        <td>${r.long_url}</td>
+        <td>${r.clicks}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+loadUrls();
   </script>
 </body>
 </html>
