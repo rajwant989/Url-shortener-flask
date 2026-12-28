@@ -79,6 +79,7 @@ def redirect_to_url(short_code):
     conn.close()
     return redirect(row["long_url"], code=302)
 
+init_db()
+
 if __name__ == "__main__":
-    init_db()
     app.run(debug=True)
