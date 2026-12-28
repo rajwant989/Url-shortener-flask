@@ -61,8 +61,20 @@ def shorten_url():
 
 @app.route("/api/urls", methods=["GET"])
 def get_all_urls():
+    codes_param = request.args.get("codes", "").strip()
+    if not codes_param:
+        return jsonify([])
+
+    codes = [c.strip() for c in codes_param.split(",") if c.strip()]
+    if not codes:
+        return jsonify([])
+
+    placeholders = ",".join(["?"] * len(codes))
     conn = get_db()
-    rows = conn.execute("SELECT short_code, long_url, clicks, created_at FROM urls ORDER BY id DESC").fetchall()
+    rows = conn.execute(
+        f"SELECT short_code, long_url, clicks, created_at FROM urls WHERE short_code IN ({placeholders}) ORDER BY id DESC",
+        codes
+    ).fetchall()
     conn.close()
     return jsonify([dict(r) for r in rows])
 
